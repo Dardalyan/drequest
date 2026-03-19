@@ -96,6 +96,8 @@ export abstract class BaseHttpRequest implements IBaseHttpRequest{
 
     protected static baseHttpRequest:BaseHttpRequest|null = null; 
 
+    protected UseCredentials: (() => JWTBearer | Basic | DigestCredential | ApiKey) |null = null ;
+
     public static Initialize(params?: { useAuthorization: AuthorizationType; useCredential: () => JWTBearer | Basic | DigestCredential | ApiKey; }):BaseHttpRequest;
     public static Initialize(params?: { useAuthorization: AuthorizationType; useCredential: JWTBearer | Basic | DigestCredential | ApiKey; }):BaseHttpRequest;
 
@@ -145,7 +147,9 @@ export abstract class BaseHttpRequest implements IBaseHttpRequest{
 
         // if useCredential is provided as callback function 
         const credential = (typeof useCredential === "function") ? useCredential() : useCredential;
- 
+        // set UseCredential Method
+        this.UseCredentials = (typeof useCredential === "function") ? useCredential : null;
+
         if(useAuthorization !== AuthorizationType.NoAuth && useAuthorization !== credential.type) throw Error(` Credential type mismatch: expected ${useAuthorization}, got ${credential.type}`!); 
 
         // set authorization 

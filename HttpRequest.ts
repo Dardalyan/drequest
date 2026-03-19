@@ -52,7 +52,7 @@ export class HttpRequest extends BaseHttpRequest{
         // If authorization type is provided 
         if(config?.authorizationType !== undefined) this.ArrangeJustInTimeAuthorization(config,options);
         else this.ArrangeSelfAuthorization(options); 
-        
+      
 
         const response = await fetch(url,options); 
 
@@ -79,7 +79,6 @@ export class HttpRequest extends BaseHttpRequest{
         // If authorization type is provided 
         if(config?.authorizationType !== undefined) this.ArrangeJustInTimeAuthorization(config,options);
         else this.ArrangeSelfAuthorization(options);
-
 
         const response = await fetch(url, options);
 
@@ -112,7 +111,6 @@ export class HttpRequest extends BaseHttpRequest{
         if(config?.authorizationType !== undefined) this.ArrangeJustInTimeAuthorization(config,options);
         else this.ArrangeSelfAuthorization(options); 
 
-
         const response = await fetch(url, options);
 
         const result = await this.parseResponse(response);
@@ -141,7 +139,7 @@ export class HttpRequest extends BaseHttpRequest{
         
         // If authorization type is provided 
         if(config?.authorizationType !== undefined) this.ArrangeJustInTimeAuthorization(config,options);
-        else this.ArrangeSelfAuthorization(options);
+        else this.ArrangeSelfAuthorization(options); 
 
         const response = await fetch(url, options);
 
@@ -230,27 +228,27 @@ export class HttpRequest extends BaseHttpRequest{
         // JWT Bearer Token Authentication
         if(this._Authorization === AuthorizationType.Bearer)
         {
-             credential = this._Credential  as JWTBearer; 
-             // Bearer
+             credential = this.UseCredentials ? this.UseCredentials() as JWTBearer : this._Credential  as JWTBearer;  
+             // Bearer 
              options.headers['Authorization'] = `${this._Authorization} ${credential.token}`;
         }
         // Api Key Authentication
         else if(this._Authorization === AuthorizationType.ApiKey) 
         {
-            credential =  this._Credential  as ApiKey; 
+             credential = this.UseCredentials ? this.UseCredentials() as ApiKey : this._Credential  as ApiKey;   
             // Api Key
             options.headers[credential.header] = credential.key;
             
         } 
         // Digest Credential Authentication
-        else if(this._Authorization === AuthorizationType.Digest) 
+        else if(this._Authorization === AuthorizationType.Digest)  
         {
             throw Error("Digets Authorization is not supported in this version !")
         } 
         // Basic Authentication
-        else if(this._Authorization === AuthorizationType.Basic)
-        {
-            credential =   this._Credential as Basic;
+        else if(this._Authorization === AuthorizationType.Basic) 
+        { 
+             credential = this.UseCredentials ? this.UseCredentials() as Basic : this._Credential  as Basic;  
             const byteToken  = btoa(`${credential.username}:${credential.password}`); // base64 encoding
             options.headers['Authorization'] = `${this._Authorization} ${byteToken}`;
         }

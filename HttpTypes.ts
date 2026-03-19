@@ -8,7 +8,7 @@ export type JWTBearer = {
 export type Basic = {
     type:AuthorizationType.Basic;    
     username:string;
-    password: string; 
+    password: string;
 }
 
 export type DigestCredential = {
