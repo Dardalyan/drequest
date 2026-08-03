@@ -1,635 +1,472 @@
-# 🌐 Request Module
+# @dardalyan/requests
 
-This is a lightweight and practical TypeScript HTTP request module designed to simplify API communication in real-world frontend projects.
+A typed HTTP request utility for TypeScript projects.
 
-Instead of relying directly on raw `fetch` calls scattered across the codebase, this module provides a reusable request layer with built-in support for:
+The package provides a small request layer built on top of `fetch`, with support for:
 
-- common HTTP methods
-- typed responses
-- centralized authorization handling
-- content-type management
-- automatic response parsing
+- typed `Get`, `Post`, `Put`, `Patch`, and `Delete` methods
+- shared authorization configuration
+- request-level authorization overrides
+- Bearer, Basic, and API key authorization headers
+- content type configuration
+- automatic response parsing by `Content-Type`
 - singleton-style client initialization
-- service-layer friendly usage
 
-Rather than being a full-blown networking framework, this package focuses on a clean engineering-oriented design.
-It is especially useful when you want to create a shared request client and consume it across multiple service classes.
+## Installation
 
-The result is a request module that is:
-
-⚡ Lightweight  
-🔧 Practical  
-🚀 Fast  
-♻️ Easily extensible
-
-The request abstraction, authorization flow, and response parsing structure in this package are custom and designed for reusable TypeScript projects.
-
----
-
-## 📂 Project Structure
-
-```text
-.
-├── BaseHttpRequest.ts         # Base contract and shared authorization state
-├── HttpRequest.ts             # Concrete HTTP client implementation
-├── HttpEnums.ts               # Method, content-type, and authorization enums
-├── HttpTypes.ts               # Credential type definitions
-└── README.md                  # Project documentation
+```bash
+npm install @dardalyan/requests
 ```
 
----
-
-## 🛠️ Setup
-
-This package is a standalone TypeScript utility module.
-You can keep these files in a shared folder inside your project or move them into a reusable package.
-
-### Import
+## Imports
 
 ```ts
-import { BaseHttpRequest } from "./BaseHttpRequest";
-import { HttpRequest } from "./HttpRequest";
-import { AuthorizationType, ContentType } from "./HttpEnums";
+import {
+  HttpRequest,
+  BaseHttpRequest,
+  AuthorizationType,
+  ContentType,
+  type ApiKey,
+  type Basic,
+  type HttpConfig,
+  type JWTBearer,
+} from "@dardalyan/requests";
 ```
 
-No external dependency is required beyond an environment that supports `fetch`.
+## Basic Usage
 
-#### Note
-
-- `fetch`
-- `btoa`
-- `window.DOMParser`
-
-are used internally by the module, so the current implementation is primarily browser-oriented.
-
----
-
-## 🏗️ System Design & Request Architecture
-
-### 📦 Module: `HttpEnums`
-
-This module defines the common enums used by the request layer.
-
-It contains:
-
-- `Method`
-- `AuthorizationType`
-- `ContentType`
-
-These enums help keep request configuration explicit and consistent.
-
-```ts
-export enum AuthorizationType {
-    Bearer = "Bearer",
-    Basic = "Basic",
-    Digest = "Digest",
-    ApiKey = "ApiKey",
-    NoAuth = 0,
-}
-```
-
-#### Purpose
-
-- avoids magic strings
-- improves readability
-- makes request configuration safer
-
----
-
-### 📦 Module: `HttpTypes`
-
-This module contains the credential models supported by the request layer.
-
-```ts
-export type JWTBearer = {
-    type: AuthorizationType.Bearer;
-    token: string;
-}
-
-export type Basic = {
-    type: AuthorizationType.Basic;
-    username: string;
-    password: string;
-}
-
-export type ApiKey = {
-    type: AuthorizationType.ApiKey;
-    header: string;
-    key: string;
-}
-```
-
-#### Supported credential shapes
-
-- Bearer token
-- Basic authentication
-- API key authentication
-- Digest credential type definition
-
-#### Note
-
-`Digest` exists as a type and enum option, but the current implementation intentionally does not execute Digest authorization requests yet.
-
----
-
-### 📦 Module: `BaseHttpRequest`
-
-`BaseHttpRequest` is the abstract core of the module.
-It defines the request contract and stores shared authorization state.
-
-This class is responsible for:
-
-- exposing `Get`, `Post`, `Put`, `Patch`, and `Delete` method signatures
-- defining the `HttpConfig` type
-- storing current authorization configuration
-- supporting both direct credential input and callback-based credential resolution
-
-```ts
-export type HttpConfig = {
-    method?: Method,
-    contentType?: ContentType,
-    authorizationType?: AuthorizationType,
-    credentials?: JWTBearer | Basic | DigestCredential | ApiKey,
-}
-```
-
----
-
-### 🔹 `SetAuthorizationConfig()`
-
-This method configures authorization for the current request client instance.
-
-It supports two overload styles:
-
-1. passing credentials directly
-2. passing a callback that returns credentials
-
-```ts
-request.SetAuthorizationConfig({
-    useAuthorization: AuthorizationType.Bearer,
-    useCredential: {
-        type: AuthorizationType.Bearer,
-        token: "ACCESS_TOKEN"
-    }
-});
-```
-
-```ts
-request.SetAuthorizationConfig({
-    useAuthorization: AuthorizationType.Bearer,
-    useCredential: () => ({
-        type: AuthorizationType.Bearer,
-        token: tokenProvider.getAccessToken()
-    })
-});
-```
-
-#### Why callback-based credentials matter
-
-This is especially useful when your token may change over time.
-Instead of storing one static token once, the request client can ask for the latest credential right before sending a request.
-
-That makes this approach very suitable for:
-
-- refreshed JWT tokens
-- session-based access tokens
-- lazy-loaded credentials
-
----
-
-### 📦 Module: `HttpRequest`
-
-`HttpRequest` is the concrete implementation of `BaseHttpRequest`.
-
-This class is responsible for:
-
-- creating the singleton request instance
-- executing actual `fetch` calls
-- applying authorization headers
-- serializing request bodies
-- parsing responses automatically
-
----
-
-### 🔹 `Initialize()`
-
-This method creates or returns the shared request client instance.
+Create or retrieve the shared request client:
 
 ```ts
 const request = HttpRequest.Initialize();
 ```
 
-It also supports immediate authorization setup:
+Send a typed GET request:
 
 ```ts
-const request = HttpRequest.Initialize({
-    useAuthorization: AuthorizationType.Bearer,
-    useCredential: () => ({
-        type: AuthorizationType.Bearer,
-        token: tokenProvider.getAccessToken()
-    })
-});
-```
-
-#### Behavior
-
-- creates the instance only once
-- reuses the same client afterwards
-- optionally applies authorization during initialization
-
-This makes the module convenient for shared service-layer usage.
-
----
-
-### 🔹 HTTP Methods
-
-The client provides these methods:
-
-- `Get<T>()`
-- `Post<T>()`
-- `Put<T>()`
-- `Patch<T>()`
-- `Delete<T>()`
-
-Each method returns `Promise<T>`.
-
-#### Basic POST example
-
-```ts
-type ApiResponse<T = unknown> = {
-    statusCode: number;
-    message: string;
-    data: T;
+type Product = {
+  id: string;
+  name: string;
 };
 
-const response = await request.Post<ApiResponse>({
-    url: "/api/items/create",
-    data: {
-        name: "Example Item"
-    }
+const products = await request.Get<Product[]>({
+  url: "https://api.example.com/products",
 });
 ```
 
-#### Basic GET example
+Send a typed POST request:
 
 ```ts
-const response = await request.Get<ApiResponse>({
-    url: "/api/items"
+type CreateProductRequest = {
+  name: string;
+  price: number;
+};
+
+type Product = {
+  id: string;
+  name: string;
+  price: number;
+};
+
+const product = await request.Post<Product>({
+  url: "https://api.example.com/products",
+  data: {
+    name: "Keyboard",
+    price: 120,
+  } satisfies CreateProductRequest,
 });
 ```
 
----
+## HTTP Methods
 
-### 🔹 Authorization Modes
+```ts
+request.Get<T>({ url, config });
+request.Post<T>({ url, data, config });
+request.Put<T>({ url, data, config });
+request.Patch<T>({ url, data, config });
+request.Delete<T>({ url, data, config });
+```
 
-The module supports two different authorization flows.
+Every method returns `Promise<T>`.
 
-#### 1. Self authorization
+## Authorization
 
-This is the authorization stored in the request instance itself.
-If a request is sent without custom auth config, the instance-level configuration is used automatically.
+Authorization can be configured once on the shared request instance or per request.
+
+## Shared Authorization
+
+Use shared authorization when most requests use the same credentials.
 
 ```ts
 const request = HttpRequest.Initialize({
-    useAuthorization: AuthorizationType.Bearer,
-    useCredential: () => ({
-        type: AuthorizationType.Bearer,
-        token: tokenProvider.getAccessToken()
-    })
-});
-
-const response = await request.Get({
-    url: "/api/profile"
+  useAuthorization: AuthorizationType.Bearer,
+  useCredential: {
+    type: AuthorizationType.Bearer,
+    token: "ACCESS_TOKEN",
+  },
 });
 ```
 
-#### 2. Just-in-time authorization
-
-You can also override authorization for a single request via `config`.
+Requests sent through this client will use the configured authorization header:
 
 ```ts
-const response = await request.Get({
-    url: "/api/external-resource",
-    config: {
-        authorizationType: AuthorizationType.ApiKey,
-        credentials: {
-            type: AuthorizationType.ApiKey,
-            header: "x-api-key",
-            key: "MY_SECRET_KEY"
-        }
-    }
+const profile = await request.Get<UserProfile>({
+  url: "https://api.example.com/profile",
 });
 ```
 
-This is useful when:
+## Callback-Based Credentials
 
-- a specific endpoint requires a different auth type
-- a one-off request should bypass the shared authorization flow
-- multiple backends are consumed by the same application
+Use a credential callback when the token can change over time.
 
----
+```ts
+const tokenProvider = {
+  getAccessToken: (): JWTBearer => ({
+    type: AuthorizationType.Bearer,
+    token: localStorage.getItem("access_token") ?? "",
+  }),
+};
 
-### 🔹 Content-Type Handling
+const request = HttpRequest.Initialize({
+  useAuthorization: AuthorizationType.Bearer,
+  useCredential: tokenProvider.getAccessToken,
+});
+```
 
-Each request can optionally define its own `contentType`.
-If no value is provided, JSON is used by default.
+The callback is evaluated when the request is sent, so the latest token can be used.
+
+## Request-Level Authorization
+
+Pass `config.authorizationType` and `config.credentials` to override authorization for a single request.
+
+```ts
+const result = await request.Get<LookupResult[]>({
+  url: "https://api.example.com/external-lookup",
+  config: {
+    authorizationType: AuthorizationType.ApiKey,
+    credentials: {
+      type: AuthorizationType.ApiKey,
+      header: "x-api-key",
+      key: "API_KEY",
+    },
+  },
+});
+```
+
+## No Authorization
+
+Use `AuthorizationType.NoAuth` for requests that should not use the shared authorization config.
+
+```ts
+const authResult = await request.Post<AuthResult>({
+  url: "https://api.example.com/login",
+  data: {
+    email: "hello@example.com",
+    password: "secret",
+  },
+  config: {
+    authorizationType: AuthorizationType.NoAuth,
+  },
+});
+```
+
+## Supported Authorization Types
+
+```ts
+AuthorizationType.Bearer;
+AuthorizationType.Basic;
+AuthorizationType.ApiKey;
+AuthorizationType.Digest;
+AuthorizationType.NoAuth;
+```
+
+Bearer:
+
+```ts
+{
+  type: AuthorizationType.Bearer,
+  token: "ACCESS_TOKEN"
+}
+```
+
+Basic:
+
+```ts
+{
+  type: AuthorizationType.Basic,
+  username: "username",
+  password: "password"
+}
+```
+
+API key:
+
+```ts
+{
+  type: AuthorizationType.ApiKey,
+  header: "x-api-key",
+  key: "API_KEY"
+}
+```
+
+`Digest` is available as a credential type and enum value. The current request implementation throws if Digest authorization is used.
+
+## Content Types
+
+If no `contentType` is provided, requests use JSON by default.
+
+```ts
+ContentType.Application_JSON;
+```
+
+Set a custom content type per request:
 
 ```ts
 const response = await request.Post<string>({
-    url: "/api/raw-text",
-    data: "plain text body",
-    config: {
-        contentType: ContentType.Text_Plain
-    }
+  url: "https://api.example.com/text",
+  data: "plain text",
+  config: {
+    contentType: ContentType.Text_Plain,
+  },
 });
 ```
 
-#### Default behavior
+## Supported ContentType Values
 
-- JSON content is serialized with `JSON.stringify(...)`
-- non-JSON data is passed directly as request body
-
----
-
-### 🔹 Automatic Response Parsing
-
-The client inspects the response `Content-Type` and parses the payload automatically.
-
-#### Supported parsing behavior
-
-- `application/json` → `response.json()`
-- text-based content types → `response.text()`
-- XML → `DOMParser`
-- image/audio/video blobs → `response.blob()`
-- PDF/ZIP/octet-stream → `response.arrayBuffer()`
+JSON:
 
 ```ts
-const fileBuffer = await request.Get<ArrayBuffer>({
-    url: "/api/report.pdf",
-    config: {
-        contentType: ContentType.Application_PDF
-    }
+ContentType.Application_JSON;
+ContentType.Application_JSON_UTF8;
+```
+
+Form:
+
+```ts
+ContentType.Application_X_WWW_FORM_URLENCODED;
+ContentType.Multipart_Form_Data;
+```
+
+Text:
+
+```ts
+ContentType.Text_Plain;
+ContentType.Text_HTML;
+ContentType.Text_CSS;
+ContentType.Text_JAVASCRIPT;
+```
+
+XML:
+
+```ts
+ContentType.Application_XML;
+ContentType.Text_XML;
+```
+
+Excel:
+
+```ts
+ContentType.Application_VND_OPENXML_SPREADSHEET;
+ContentType.Application_VND_MS_EXCEL;
+```
+
+Images:
+
+```ts
+ContentType.Image_JPEG;
+ContentType.Image_PNG;
+ContentType.Image_GIF;
+ContentType.Image_SVG_XML;
+```
+
+Audio/video:
+
+```ts
+ContentType.Audio_MPEG;
+ContentType.Video_MP4;
+```
+
+Binary:
+
+```ts
+ContentType.Application_OCTET_STREAM;
+ContentType.Application_PDF;
+ContentType.Application_ZIP;
+```
+
+## Request Body Serialization
+
+JSON content types are serialized with `JSON.stringify`.
+
+```ts
+await request.Post({
+  url: "https://api.example.com/products",
+  data: {
+    name: "Keyboard",
+  },
 });
 ```
 
-This keeps service methods small and avoids repetitive manual parsing logic.
-
----
-
-## 🧩 Service Layer Usage
-
-This module is especially convenient when used behind service classes.
-
-### 🔹 Shared authenticated base service
-
-Below is a generic pattern similar to real-world project usage.
-The important point is that authentication is configured once in a shared base service.
+Non-JSON request bodies are passed directly to `fetch`.
 
 ```ts
-import { BaseHttpRequest } from "./BaseHttpRequest";
-import { HttpRequest } from "./HttpRequest";
-import { AuthorizationType } from "./HttpEnums";
+const formData = new FormData();
+formData.append("file", file);
+
+await request.Post({
+  url: "https://api.example.com/upload",
+  data: formData,
+  config: {
+    contentType: ContentType.Multipart_Form_Data,
+  },
+});
+```
+
+## Response Parsing
+
+The response parser reads the response `Content-Type` header and returns the appropriate payload type.
+
+```txt
+application/json                                      -> response.json()
+text/plain, text/html, text/css, text/javascript      -> response.text()
+application/x-www-form-urlencoded                     -> response.text()
+application/xml, text/xml                             -> DOMParser
+image/jpeg, image/png, image/gif, image/svg+xml       -> response.blob()
+audio/mpeg, video/mp4                                 -> response.blob()
+Excel content types                                   -> response.blob()
+application/pdf, application/zip, octet-stream        -> response.arrayBuffer()
+unknown or missing content type                       -> response.text()
+```
+
+Example PDF download:
+
+```ts
+const file = await request.Get<ArrayBuffer>({
+  url: "https://api.example.com/report.pdf",
+  config: {
+    contentType: ContentType.Application_PDF,
+  },
+});
+```
+
+Example Excel download:
+
+```ts
+const file = await request.Get<Blob>({
+  url: "https://api.example.com/report.xlsx",
+  config: {
+    contentType: ContentType.Application_VND_OPENXML_SPREADSHEET,
+  },
+});
+```
+
+## Service Class Pattern
+
+A common usage pattern is to initialize the request client once in a base service.
+
+```ts
+import {
+  BaseHttpRequest,
+  HttpRequest,
+  AuthorizationType,
+  type JWTBearer,
+} from "@dardalyan/requests";
 
 const tokenProvider = {
-    getAccessToken: () => ({
-        type: AuthorizationType.Bearer,
-        token: localStorage.getItem("access_token") ?? ""
-    })
+  getAccessToken: (): JWTBearer => ({
+    type: AuthorizationType.Bearer,
+    token: localStorage.getItem("access_token") ?? "",
+  }),
 };
 
 export class BaseApiService {
-    protected request: BaseHttpRequest = HttpRequest.Initialize({
-        useAuthorization: AuthorizationType.Bearer,
-        useCredential: tokenProvider.getAccessToken
-    });
+  protected request: BaseHttpRequest = HttpRequest.Initialize({
+    useAuthorization: AuthorizationType.Bearer,
+    useCredential: tokenProvider.getAccessToken,
+  });
 }
 ```
 
-This pattern allows all derived services to use the same configured request client.
-
----
-
-### 🔹 Feature service example
+Then extend it in feature services:
 
 ```ts
 type ApiResponse<T = unknown> = {
-    statusCode: number;
-    message: string;
-    data: T;
+  statusCode: number;
+  message?: string;
+  data?: T;
 };
 
-type ProductDto = {
-    id: number;
-    name: string;
+type Product = {
+  id: string;
+  name: string;
 };
 
 class ProductService extends BaseApiService {
-    public async getProducts(): Promise<ProductDto[]> {
-        const response = await this.request.Get<ApiResponse<ProductDto[]>>({
-            url: "/api/products"
-        });
+  public async getProducts(): Promise<Product[]> {
+    const response = await this.request.Get<ApiResponse<Product[]>>({
+      url: "https://api.example.com/products",
+    });
 
-        return response.data ?? [];
-    }
+    return response.data ?? [];
+  }
 
-    public async createProduct(payload: { name: string }): Promise<boolean> {
-        const response = await this.request.Post<ApiResponse>({
-            url: "/api/products",
-            data: payload
-        });
+  public async createProduct(payload: { name: string }): Promise<Product | null> {
+    const response = await this.request.Post<ApiResponse<Product>>({
+      url: "https://api.example.com/products",
+      data: payload,
+    });
 
-        return response.statusCode === 200;
-    }
+    return response.data ?? null;
+  }
 }
 ```
 
-This keeps the service logic focused on:
-
-- endpoint selection
-- payload creation
-- response interpretation
-
-instead of low-level header construction and parsing details.
-
----
-
-### 🔹 Query string example
+## Query String Example
 
 ```ts
-class OrderService extends BaseApiService {
-    public async getOrders(params: { page: number; pageSize: number; status?: string }) {
-        const query = new URLSearchParams();
-        query.set("page", String(params.page));
-        query.set("pageSize", String(params.pageSize));
+const params = new URLSearchParams();
+params.set("page", "1");
+params.set("pageSize", "20");
+params.set("status", "active");
 
-        if (params.status) {
-            query.set("status", params.status);
-        }
-
-        const response = await this.request.Get<ApiResponse>({
-            url: `/api/orders?${query.toString()}`
-        });
-
-        return response.data;
-    }
-}
-```
-
----
-
-### 🔹 Request-level auth override example
-
-Even if your shared service uses Bearer auth by default, a specific method can use another credential scheme.
-
-```ts
-class ExternalLookupService extends BaseApiService {
-    public async getLookupData() {
-        const response = await this.request.Get<ApiResponse>({
-            url: "/api/lookup/external",
-            config: {
-                authorizationType: AuthorizationType.ApiKey,
-                credentials: {
-                    type: AuthorizationType.ApiKey,
-                    header: "x-api-key",
-                    key: "LOOKUP_KEY"
-                }
-            }
-        });
-
-        return response.data;
-    }
-}
-```
-
----
-
-## 🧠 Default Behavior
-
-When you use the module with minimal configuration:
-
-- `HttpRequest.Initialize()` returns a shared singleton client
-- request bodies default to JSON serialization
-- responses are parsed automatically based on `Content-Type`
-- shared authorization is applied unless request-level auth is provided
-
-This makes the package behave like a focused, reusable request client for service-driven frontend architectures.
-
----
-
-## 🧪 Usage Examples
-
-### 🔹 Bearer authentication
-
-```ts
-const request = HttpRequest.Initialize({
-    useAuthorization: AuthorizationType.Bearer,
-    useCredential: () => ({
-        type: AuthorizationType.Bearer,
-        token: "ACCESS_TOKEN"
-    })
+const response = await request.Get<ApiResponse<Product[]>>({
+  url: `https://api.example.com/products?${params.toString()}`,
 });
 ```
 
-### 🔹 Basic authentication
+## HttpConfig
 
 ```ts
-request.SetAuthorizationConfig({
-    useAuthorization: AuthorizationType.Basic,
-    useCredential: {
-        type: AuthorizationType.Basic,
-        username: "demo",
-        password: "123456"
-    }
-});
+export type HttpConfig = {
+  method?: Method;
+  contentType?: ContentType;
+  authorizationType?: AuthorizationType;
+  credentials?: JWTBearer | Basic | DigestCredential | ApiKey;
+};
 ```
 
-### 🔹 API key authentication
+## Notes
 
-```ts
-request.SetAuthorizationConfig({
-    useAuthorization: AuthorizationType.ApiKey,
-    useCredential: {
-        type: AuthorizationType.ApiKey,
-        header: "x-api-key",
-        key: "MY_API_KEY"
-    }
-});
+This package uses browser APIs internally:
+
+- `fetch`
+- `btoa`
+- `window.DOMParser`
+
+Use it in environments where these APIs are available, or provide compatible polyfills.
+
+## Build
+
+```bash
+npm run build
 ```
 
-### 🔹 PUT request
+## Publish
 
-```ts
-const response = await request.Put<ApiResponse>({
-    url: "/api/items/5",
-    data: {
-        name: "Updated Name"
-    }
-});
+```bash
+npm publish --access public
 ```
 
-### 🔹 PATCH request
+## License
 
-```ts
-const response = await request.Patch<ApiResponse>({
-    url: "/api/items/5/status",
-    data: {
-        isActive: true
-    }
-});
-```
-
-### 🔹 DELETE request with body
-
-```ts
-const response = await request.Delete<ApiResponse>({
-    url: "/api/items/delete-range",
-    data: {
-        ids: [1, 2, 3]
-    }
-});
-```
-
-### 🔹 Plain text response
-
-```ts
-const response = await request.Get<string>({
-    url: "/api/ping"
-});
-```
-
----
-
-## ⚠️ Notes & Limitations
-
-- `Digest` authorization is defined but not implemented for active request execution.
-- The module currently targets browser-like environments because it uses `btoa` and `window.DOMParser`.
-- `response.ok` is not checked automatically before parsing the payload.
-- Error handling is expected to be managed by the consuming service layer.
-- `HttpConfig.method` exists in the config type, but the concrete request methods currently determine the HTTP verb directly.
-- `multipart/form-data` may require special handling depending on how `FormData` is sent.
-
----
-
-## 📝 Example Use Cases
-
-- shared API client in frontend applications
-- authenticated service-layer architecture
-- token-based request pipelines
-- typed API response consumption
-- centralizing `fetch` logic across multiple modules
-
----
-
-## 📝 Notes
-
-This module can be extended further with features such as:
-
-- automatic `response.ok` error handling
-- interceptors or middleware-style hooks
-- retry support
-- timeout support
-- request cancellation with `AbortController`
-- custom error model parsing
-- environment-safe XML parsing for non-browser runtimes
-
-The current design intentionally stays lightweight, readable, and easy to integrate into service-based TypeScript projects.
+MIT

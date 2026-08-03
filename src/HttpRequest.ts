@@ -290,9 +290,14 @@ export class HttpRequest extends BaseHttpRequest{
             case ContentType.Image_SVG_XML:
                 return response.blob();
 
-            // AUDIO / VIDEO (bin)
+            // AUDIO / VIDEO (blob)
             case ContentType.Audio_MPEG:
             case ContentType.Video_MP4:
+                return response.blob();
+
+            // EXCEL (blob)
+            case ContentType.Application_VND_OPENXML_SPREADSHEET:
+            case ContentType.Application_VND_MS_EXCEL:
                 return response.blob();
 
             // PDF / ZIP / OCTET STREAM
@@ -308,5 +313,4 @@ export class HttpRequest extends BaseHttpRequest{
     }
 
 }
-
 

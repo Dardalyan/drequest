@@ -17,6 +17,10 @@ export enum ContentType {
     Application_XML = "application/xml",
     Text_XML = "text/xml",
 
+    // Excel
+    Application_VND_OPENXML_SPREADSHEET = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    Application_VND_MS_EXCEL = "application/vnd.ms-excel",
+
     // Images
     Image_JPEG = "image/jpeg",
     Image_PNG = "image/png",
